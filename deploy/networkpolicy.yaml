@@ -1,0 +1,109 @@
+# ====================================================================
+# SKELETON — YOU FINISH THE ALLOW-LIST
+# ====================================================================
+#
+# The default-deny is written. You add the explicit allow rules below.
+#
+# Test that it works:
+#   kubectl run -n messages debug --rm -it --image=nicolaka/netshoot -- /bin/bash
+#   # Inside the debug pod:
+#   curl -m 5 1.1.1.1:443                # must FAIL (no egress)
+#   nslookup postgres.messages.svc       # must SUCCEED (egress to kube-dns)
+#   curl -m 5 http://otel-collector.observability.svc.cluster.local:4318/v1/traces  # must SUCCEED
+
+---
+# (1) Default-deny — pre-wired. Don't change this; add explicit allows below.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: messages
+spec:
+  podSelector: {}   # all pods in the namespace
+  policyTypes:
+    - Ingress
+    - Egress
+
+---
+# (2) Allow ingress from the ingress-controller namespace to the service port.
+#
+# TODO (candidate): finish the rule. Two parts to get right:
+#   - `from:` selects the source — use `namespaceSelector` matching the
+#     ingress-nginx namespace (ingress-nginx's deploy.yaml labels its NS with
+#     `kubernetes.io/metadata.name: ingress-nginx`).
+#   - `ports:` selects the destination port — 8080 (the service port).
+#
+# apiVersion: networking.k8s.io/v1
+# kind: NetworkPolicy
+# metadata:
+#   name: allow-ingress-from-controller
+#   namespace: messages
+# spec:
+#   podSelector:
+#     matchLabels:
+#       app: messages-service
+#   policyTypes: [Ingress]
+#   ingress:
+#     - from:
+#         - namespaceSelector:
+#             matchLabels:
+#               # TODO: add the right label/value
+#       ports:
+#         - protocol: TCP
+#           port: 8080
+
+---
+# (3) Allow egress to kube-dns for service discovery.
+#
+# TODO (candidate): finish the rule.
+#   - `to:` selects the destination — kube-dns lives in kube-system, labelled
+#     `kubernetes.io/metadata.name: kube-system`.
+#   - `ports:` selects 53/UDP AND 53/TCP (some clients use TCP for large
+#     responses). Both protocols.
+#
+# apiVersion: networking.k8s.io/v1
+# kind: NetworkPolicy
+# metadata:
+#   name: allow-egress-to-kubedns
+#   namespace: messages
+# spec:
+#   podSelector:
+#     matchLabels:
+#       app: messages-service
+#   policyTypes: [Egress]
+#   egress:
+#     - to:
+#         - namespaceSelector:
+#             matchLabels:
+#               # TODO
+#       ports:
+#         - protocol: UDP
+#           port: 53
+#         - protocol: TCP
+#           port: 53
+
+---
+# (4) Allow egress to in-cluster Postgres.
+#
+# TODO (candidate): finish the rule.
+#   - `to:` selects the destination pods (`app: postgres`) in the same namespace.
+#   - `ports:` 5432/TCP.
+
+---
+# (5) Allow egress to the OTel Collector.
+#
+# The LGTM stack lives on the host (via `make observability-up` docker-compose),
+# NOT inside the kind cluster. Pods reach it via `host.docker.internal:4318`,
+# which on Docker Desktop resolves to a host-loopback IP (typically in the
+# 192.168.65.0/24 range — confirm with `kubectl run probe --image=nicolaka/netshoot
+# --rm -i -- getent hosts host.docker.internal`).
+#
+# Default-deny blocks egress, so you need an `ipBlock` rule that allows egress to
+# the resolved host IP on ports 4317 (gRPC) and 4318 (HTTP). Two acceptable shapes:
+#
+#   (a) Pin to the exact resolved /32 — most secure, brittle to platform changes.
+#   (b) Allow the broader Docker-Desktop host range (e.g. 192.168.65.0/24) — more
+#       portable, slightly looser. Defend in JUDGEMENT.md.
+#
+# TODO (candidate): finish the rule. Reviewer will diff your `ipBlock` against
+# the actual resolved IP and ask why you picked the scope you did.

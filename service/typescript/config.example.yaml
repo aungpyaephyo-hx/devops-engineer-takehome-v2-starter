@@ -1,0 +1,28 @@
+# Example NON-SENSITIVE config for the service.
+#
+# RULE: this file holds STRUCTURE and DEFAULTS only. NEVER put real secrets here.
+# If your service needs a real config.yaml at runtime, generate it from this
+# template at container start OR (preferred) read env vars directly and skip
+# the YAML file entirely. Secrets come from the cluster Secret backend, not
+# from a checked-in file.
+#
+# If you commit a copy with real values, gitleaks/trufflehog should catch it
+# in CI. If they don't, we will catch it in review and it's an instant fail.
+
+service:
+  name: messages-service
+  port: 8080
+  log_level: info
+
+database:
+  host: postgres.messages.svc.cluster.local
+  port: 5432
+  database: messages
+  username: appuser
+  # password: <DO NOT PUT A VALUE HERE — read from the K8s Secret at runtime>
+
+observability:
+  otlp_endpoint: http://otel-collector.observability.svc.cluster.local:4318
+  service_name: messages-service
+  metrics_port: 8080
+  metrics_path: /metrics

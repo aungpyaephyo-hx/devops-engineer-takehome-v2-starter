@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# TypeScript / Node
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+.eslintcache
+coverage/
+
+# Kubernetes
+kubeconfig
+*.kubeconfig
+
+# Observability local volumes
+observability/data/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Local env
+.env
+.env.local
+*.local

@@ -1,0 +1,123 @@
+# In-cluster Postgres — fine for the take-home scope. Production = RDS / Cloud SQL.
+#
+# Credentials wired here are placeholders. Your ExternalSecret/SealedSecret should
+# provision a real Secret named `postgres-creds` with keys `username` + `password`,
+# and this StatefulSet reads from it. (For local dev with `make up`, the secret
+# defaults to dev/dev — but on staging/prod, the ExternalSecret backend takes over.)
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-creds-dev
+  namespace: messages
+  annotations:
+    # This is the DEV-ONLY default credential, never reaches production.
+    # The ExternalSecret you write replaces it.
+    purpose: "local-dev-only — replaced by ExternalSecret in staging/prod"
+type: Opaque
+stringData:
+  username: dev
+  password: dev
+  database: messages
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: messages
+  labels:
+    app: postgres
+spec:
+  type: ClusterIP
+  clusterIP: None  # headless — StatefulSet pods are addressable by name
+  selector:
+    app: postgres
+  ports:
+    - name: pg
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: messages
+  labels:
+    app: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: pg
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds-dev
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds-dev
+                  key: password
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds-dev
+                  key: database
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false  # postgres writes to /var/run/postgresql etc.
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "dev", "-d", "messages"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "dev", "-d", "messages"]
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

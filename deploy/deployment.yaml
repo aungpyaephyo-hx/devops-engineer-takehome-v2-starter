@@ -1,0 +1,133 @@
+# ====================================================================
+# SKELETON — YOU FINISH THIS MANIFEST
+# ====================================================================
+#
+# This Deployment WILL FAIL to admit into the PSS-Restricted namespace as written.
+# That's intentional — the # TODO markers are exactly what you need to add.
+#
+# Read each TODO carefully. The brief grades each of them.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messages-service
+  namespace: messages
+  labels:
+    app: messages-service
+spec:
+  replicas: 1   # one is fine for the take-home; production = ≥2 + PDB
+  selector:
+    matchLabels:
+      app: messages-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: messages-service
+      annotations:
+        # Prometheus scrape — the OTel Collector picks this up via its kubernetes_sd_configs.
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: messages-app
+      automountServiceAccountToken: false
+
+      # TODO (candidate): Pod-level securityContext.
+      # Required:
+      #   runAsNonRoot: true
+      #   runAsUser:    <non-zero, e.g. 10001>
+      #   runAsGroup:   <non-zero, e.g. 10001>
+      #   fsGroup:      <same as runAsGroup>
+      #   seccompProfile:
+      #     type: RuntimeDefault
+      # securityContext: {}
+
+      containers:
+        - name: messages-service
+
+          # TODO (candidate): image-by-DIGEST.
+          # During local dev with `kind load docker-image`, a tag is acceptable.
+          # For CI deploys, replace with: image: <ecr-repo>@sha256:<digest>
+          image: messages-service:dev
+
+          imagePullPolicy: Always
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          env:
+            # TODO (candidate): wire DATABASE_URL via the ExternalSecret you finish.
+            # The ExternalSecret should provision a Secret called `messages-service-creds`
+            # with keys: db_password (sensitive). DATABASE_URL is assembled here from:
+            #   - host: postgres.messages.svc.cluster.local
+            #   - user: dev (or pulled from secret, your call)
+            #   - password: from secret
+            #   - dbname: messages
+            #
+            # Example env pattern:
+            # - name: DATABASE_PASSWORD
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: messages-service-creds
+            #       key: db_password
+
+            - name: LOG_LEVEL
+              value: "info"
+            - name: PORT
+              value: "8080"
+            - name: BUILD_SHA
+              value: "TODO-replace-from-CI"
+
+            # The LGTM stack runs on the host (via `make observability-up`
+            # docker-compose), not inside the kind cluster. Pods reach the
+            # host's OTel Collector via `host.docker.internal`, which Docker
+            # Desktop (macOS/Windows) maps inside kind pods to the host loopback.
+            #
+            # On Linux Docker, `host.docker.internal` does NOT resolve by
+            # default. If you're on Linux, either: (a) add `--add-host` to
+            # your kind config, (b) substitute the docker bridge gateway IP
+            # (find via `docker network inspect kind | jq .[0].IPAM.Config`),
+            # or (c) ship an in-cluster OTel Collector. Document your choice
+            # in JUDGEMENT.md.
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://host.docker.internal:4318"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "http/protobuf"
+            - name: OTEL_SERVICE_NAME
+              value: "messages-service"
+
+          # TODO (candidate): container-level securityContext.
+          # Required:
+          #   allowPrivilegeEscalation: false
+          #   readOnlyRootFilesystem: true
+          #   capabilities:
+          #     drop: ["ALL"]
+          # securityContext: {}
+
+          # TODO (candidate): resources.
+          # Required: requests + limits for CPU + memory. Defend the numbers in SPEC.md.
+          # resources: {}
+
+          # TODO (candidate): probes.
+          # Required:
+          #   livenessProbe:  httpGet /healthz on port http
+          #   readinessProbe: httpGet /readyz  on port http
+          #   startupProbe:   (recommended) httpGet /healthz with failureThreshold high enough
+          #                   to cover cold-start
+          # livenessProbe: ...
+          # readinessProbe: ...
+
+          # TODO (candidate): if your readOnlyRootFilesystem-true image needs to write
+          # anywhere (e.g. /tmp), mount an emptyDir here. Document in SPEC.md why.
+          # volumeMounts: ...
+
+      # volumes:
+      #   - name: tmp
+      #     emptyDir: {}

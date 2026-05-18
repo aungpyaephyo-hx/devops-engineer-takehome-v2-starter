@@ -1,0 +1,20 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: messages
+  namespace: messages
+  annotations:
+    # ingress-nginx specific — defend if you swap to Gateway API
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"  # local kind — production should be true with cert-manager
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: messages-service
+                port:
+                  number: 8080

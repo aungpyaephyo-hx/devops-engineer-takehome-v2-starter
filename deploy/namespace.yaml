@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: messages
+  labels:
+    # Pod Security Standards (PSS) — Restricted profile, enforced at admission.
+    # https://kubernetes.io/docs/concepts/security/pod-security-standards/
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    # Convenient label for selecting the namespace from a NetworkPolicy.
+    kubernetes.io/metadata.name: messages

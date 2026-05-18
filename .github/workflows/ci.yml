@@ -1,0 +1,124 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+  security-events: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+
+  # ---------------- Service ----------------
+
+  lint:
+    name: lint (service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # TODO (candidate):
+      #   - if Python: pip install -r requirements-dev.txt && ruff check service/python
+      #   - if TS:     cd service/typescript && npm ci && npm run lint && npm run typecheck
+      - name: TODO
+        run: |
+          echo "TODO: implement lint for your chosen language"
+          exit 1
+
+  test:
+    name: test (service)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dev
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: messages
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dev -d messages"
+          --health-interval 3s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      # TODO (candidate):
+      #   - if Python: pip install -r requirements-dev.txt && pytest -v
+      #   - if TS:     cd service/typescript && npm ci && npm test
+      - name: TODO
+        run: |
+          echo "TODO: implement tests against the Postgres service container"
+          exit 1
+
+  # ---------------- Docker build + scan ----------------
+
+  docker-build:
+    name: docker build + Trivy
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    outputs:
+      image_digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      # TODO (candidate):
+      #   - docker/setup-buildx-action
+      #   - docker/build-push-action — push by digest to GHCR or ECR
+      #   - aquasecurity/trivy-action — fail on HIGH/CRITICAL, --ignore-unfixed
+      - id: build
+        name: TODO
+        run: |
+          echo "TODO: build the image multi-stage, tag with $GITHUB_SHA"
+          echo "digest=sha256:0000000000000000000000000000000000000000000000000000000000000000" >> "$GITHUB_OUTPUT"
+          exit 1
+
+  # ---------------- Secret scan ----------------
+
+  gitleaks-scan:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # TODO (candidate): gitleaks/gitleaks-action@v2. Plant a fixture secret once,
+      # confirm it fails the scan, remove it, document in JUDGEMENT.md.
+      - name: TODO
+        run: |
+          echo "TODO: run gitleaks"
+          exit 1
+
+  # ---------------- Kubernetes manifest validation ----------------
+
+  kubeconform:
+    name: kubeconform (manifests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # TODO (candidate):
+      #   - install kubeconform
+      #   - kubeconform -strict -summary deploy/
+      - name: TODO
+        run: |
+          echo "TODO: run kubeconform against deploy/"
+          exit 1
+
+  kubectl-dry-run:
+    name: kubectl --dry-run (manifests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+      # TODO (candidate):
+      #   - kind create cluster
+      #   - kubectl apply --dry-run=server -f deploy/
+      #   - This catches admission failures (PSS Restricted) that kubeconform misses.
+      - name: TODO
+        run: |
+          echo "TODO: spin up a kind cluster and dry-run-apply"
+          exit 1
